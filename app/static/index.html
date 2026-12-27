@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAP Change-Impact Multi-Agent Advisor</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; background: #f8fafc; }
+    body { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; }
+    textarea { width: 100%; min-height: 160px; font-family: ui-monospace, monospace; font-size: 0.85rem; padding: 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; }
+    button { background: #2563eb; color: #fff; border: none; border-radius: 8px; padding: 0.65rem 1.2rem; font-weight: 600; cursor: pointer; margin-right: 0.5rem; margin-top: 0.75rem; }
+    button.secondary { background: #e2e8f0; color: #0f172a; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .steps { display: flex; gap: 1rem; margin-bottom: 1rem; }
+    .step { flex: 1; text-align: center; padding: 0.5rem; border-radius: 8px; background: #f1f5f9; font-size: 0.85rem; font-weight: 600; color: #64748b; }
+    .step.active { background: #dbeafe; color: #1d4ed8; }
+    pre { white-space: pre-wrap; word-break: break-word; background: #0f172a; color: #f8fafc; padding: 1rem; border-radius: 8px; min-height: 120px; }
+  </style>
+</head>
+<body>
+  <h1>SAP Change-Impact Advisor</h1>
+  <p>Distributed ADK + A2A pipeline: <strong>Researcher &rarr; CAB Judge (loop) &rarr; Runbook Builder</strong></p>
+  <div class="card">
+    <textarea id="prompt" placeholder="Paste an SAP transport change JSON payload or describe a change..."></textarea>
+    <div>
+      <button id="loadFixture" class="secondary">Load Sample Transport</button>
+      <button id="runBtn">Run Change-Impact Analysis</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="steps">
+      <div id="step-researcher" class="step">1. Blast-Radius Analysis</div>
+      <div id="step-judge" class="step">2. CAB Judge Review</div>
+      <div id="step-builder" class="step">3. Runbook Builder</div>
+    </div>
+    <pre id="output">Output will stream here...</pre>
+  </div>
+  <script>
+    const promptEl = document.getElementById('prompt');
+    const outputEl = document.getElementById('output');
+    const runBtn = document.getElementById('runBtn');
+    const setActive = (author) => {
+      document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById(`step-${author}`);
+      if (target) target.classList.add('active');
+    };
+    document.getElementById('loadFixture').onclick = async () => {
+      const res = await fetch('/api/fixture');
+      promptEl.value = JSON.stringify(await res.json(), null, 2);
+    };
+    runBtn.onclick = async () => {
+      if (!promptEl.value.trim()) return;
+      runBtn.disabled = true;
+      outputEl.textContent = '';
+      try {
+        const res = await fetch('/api/chat_stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: promptEl.value })
+        });
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith('data:')) continue;
+            const payload = line.slice(5).trim();
+            if (!payload) continue;
+            try {
+              const event = JSON.parse(payload);
+              if (event.author) setActive(event.author);
+              const text = event?.content?.parts?.[0]?.text;
+              if (text) outputEl.textContent += `\n\n[${event.author || 'agent'}]\n${text}`;
+            } catch {}
+          }
+        }
+      } catch (err) {
+        outputEl.textContent = `Error: ${err.message}`;
+      } finally {
+        runBtn.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

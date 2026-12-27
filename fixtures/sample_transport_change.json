@@ -1,0 +1,28 @@
+{
+  "transport_id": "S4DK904218",
+  "title": "Add mandatory TaxJurisdictionCode to BusinessPartner OData v4 API",
+  "module": "SD/FI",
+  "environment_target": "S4P-100",
+  "change_type": "breaking_schema_update",
+  "maintenance_window": "2026-12-27T02:00:00Z",
+  "affected_objects": [
+    {
+      "object": "API_BUSINESS_PARTNER",
+      "type": "OData_v4_Service",
+      "change": "Added non-nullable field TaxJurisdictionCode (Edm.String, maxLength=15)"
+    },
+    {
+      "object": "Z_BP_SYNC_BTP",
+      "type": "ABAP_Report",
+      "change": "Updated outbound payload mapping"
+    }
+  ],
+  "downstream_consumers": [
+    {"system": "SAP_CPI_BILLING_FLOW", "tier": "critical", "owner": "Billing Integration Team"},
+    {"system": "SFDC_CUSTOMER_SYNC", "tier": "high", "owner": "CRM Platform Team"},
+    {"system": "EXT_TAX_ENGINE_V2", "tier": "critical", "owner": "Global Tax Ops"},
+    {"system": "ANALYTICS_LAKE_INGEST", "tier": "medium", "owner": "Data Engineering"}
+  ],
+  "compliance_flags": ["SOX_FIN_REPORTING", "GDPR_PERSONAL_DATA"],
+  "rollback_provided": false
+}

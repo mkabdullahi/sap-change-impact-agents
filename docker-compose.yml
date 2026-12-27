@@ -1,0 +1,38 @@
+services:
+  researcher:
+    build: .
+    command: uv run adk api_server --a2a --host 0.0.0.0 --port 8001 agents/researcher
+    env_file: .env
+    ports: ["8001:8001"]
+
+  judge:
+    build: .
+    command: uv run adk api_server --a2a --host 0.0.0.0 --port 8002 agents/judge
+    env_file: .env
+    ports: ["8002:8002"]
+
+  builder:
+    build: .
+    command: uv run adk api_server --a2a --host 0.0.0.0 --port 8003 agents/builder
+    env_file: .env
+    ports: ["8003:8003"]
+
+  orchestrator:
+    build: .
+    command: uv run adk api_server --host 0.0.0.0 --port 8004 agents/orchestrator
+    env_file: .env
+    environment:
+      RESEARCHER_AGENT_CARD_URL: http://researcher:8001/a2a/agent/.well-known/agent-card.json
+      JUDGE_AGENT_CARD_URL: http://judge:8002/a2a/agent/.well-known/agent-card.json
+      BUILDER_AGENT_CARD_URL: http://builder:8003/a2a/agent/.well-known/agent-card.json
+    depends_on: [researcher, judge, builder]
+    ports: ["8004:8004"]
+
+  app:
+    build: .
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8080
+    env_file: .env
+    environment:
+      ORCHESTRATOR_SERVER_URL: http://orchestrator:8004
+    depends_on: [orchestrator]
+    ports: ["8080:8080"]
